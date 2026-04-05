@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIS Inventory Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ========== LOGIN (only one main section visible at a time) ========== -->
+  <section id="section-login" class="app-section app-section--login is-active" aria-hidden="false">
+    <div class="login-card card">
+      <div class="login-brand">
+        <span class="login-icon" aria-hidden="true">📋</span>
+        <h1>MIS Inventory Manager</h1>
+        <p class="login-sub">School office inventory &amp; borrowing</p>
+      </div>
+      <form id="login-form" class="login-form" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" autocomplete="username" placeholder="Username" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+        </div>
+        <p id="login-error" class="login-error" role="alert" hidden></p>
+        <div class="login-actions">
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </div>
+      </form>
+      <p class="login-hint">Sign in to continue.</p>
+    </div>
+  </section>
+
+  <!-- ========== STAFF APP (sidebar + content + staff-only modals) ========== -->
+  <section id="section-staff" class="app-section app-shell" aria-hidden="true">
+    <div class="sidebar-overlay" id="sidebar-overlay-staff"></div>
+    <aside class="sidebar" id="sidebar-staff" aria-label="Staff navigation">
+      <div class="sidebar-head">
+        <span class="sidebar-logo">MIS</span>
+        <button type="button" class="sidebar-close" id="sidebar-close-staff" aria-label="Close menu">×</button>
+      </div>
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-role="staff" data-page="staff-dashboard">Dashboard</button>
+        <button type="button" class="nav-item" data-role="staff" data-page="staff-inventory">Inventory</button>
+        <button type="button" class="nav-item" data-role="staff" data-page="staff-borrowing">Borrowing</button>
+        <button type="button" class="nav-item" data-role="staff" data-page="staff-supply">Supply Requests</button>
+      </nav>
+      <div class="sidebar-foot">
+        <button type="button" class="nav-item nav-signout" data-action="signout">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="top-bar">
+        <button type="button" class="menu-toggle" id="menu-toggle-staff" aria-label="Open menu" aria-expanded="false">
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+        </button>
+        <div class="top-bar-titles">
+          <h2 id="staff-page-title">Dashboard</h2>
+          <span class="role-pill" id="staff-role-pill">Staff</span>
+        </div>
+        <div class="top-bar-user">
+          <span class="user-name" id="staff-display-username">staff</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="page active" id="staff-dashboard" data-title="Dashboard">
+          <div class="stat-grid">
+            <article class="stat-card card"><h3>Total Items</h3><p class="stat-value" id="stat-total-items">—</p></article>
+            <article class="stat-card card"><h3>Available Items</h3><p class="stat-value" id="stat-available">—</p></article>
+            <article class="stat-card card"><h3>Borrowed Items</h3><p class="stat-value" id="stat-borrowed">—</p></article>
+            <article class="stat-card card stat-warn"><h3>Overdue Items</h3><p class="stat-value" id="stat-overdue">—</p></article>
+          </div>
+          <div class="two-col">
+            <article class="card panel">
+              <h3 class="panel-title">Recent Activity</h3>
+              <ul class="activity-list" id="staff-activity"></ul>
+            </article>
+            <article class="card panel">
+              <h3 class="panel-title">Alerts</h3>
+              <ul class="alert-list" id="staff-alerts"></ul>
+            </article>
+          </div>
+          <article class="card table-card">
+            <h3 class="panel-title">Pending Borrowings</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student No.</th>
+                    <th>Student Name</th>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Date Borrowed</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="staff-pending-borrow-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="page" id="staff-inventory" data-title="Inventory">
+          <div class="toolbar card toolbar-inline">
+            <input type="search" id="inventory-search" class="input search-input" placeholder="Search items…" aria-label="Search inventory" />
+          </div>
+          <article class="card table-card">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item Name</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="inventory-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="page" id="staff-borrowing" data-title="Borrowing">
+          <div class="toolbar card toolbar-borrow">
+            <div class="tabs staff-borrow-tabs" role="tablist">
+              <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="borrow-active">Active Borrowings</button>
+              <button type="button" class="tab" role="tab" aria-selected="false" data-tab="borrow-history">Borrow History</button>
+            </div>
+            <div class="toolbar-borrow-actions" id="borrow-toolbar-actions">
+              <div id="borrow-actions-active">
+                <button type="button" class="btn btn-primary" id="btn-new-borrow">+ New Borrow</button>
+              </div>
+              <div id="borrow-actions-history" hidden>
+                <button type="button" class="btn btn-secondary" id="btn-clear-borrow-history">Clear history</button>
+              </div>
+            </div>
+          </div>
+          <div id="panel-borrow-active" class="tab-panel active">
+            <article class="card table-card">
+              <div class="table-wrap">
+                <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student No.</th>
+                    <th>Student Name</th>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Date Borrowed</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="borrow-active-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+          <div id="panel-borrow-history" class="tab-panel" hidden>
+            <article class="card table-card">
+              <div class="table-wrap">
+                <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student No.</th>
+                    <th>Student Name</th>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Date Borrowed</th>
+                    <th>Returned</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="borrow-history-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="page" id="staff-supply" data-title="Supply Requests">
+          <article class="card form-card">
+            <h3 class="panel-title">Submit Supply Request</h3>
+            <form id="form-supply" class="grid-form">
+              <div class="field"><label for="sr-name">Item Name</label><input class="input" id="sr-name" required /></div>
+              <div class="field"><label for="sr-qty">Quantity</label><input class="input" type="number" id="sr-qty" min="1" value="1" required /></div>
+              <div class="field field-span"><label for="sr-reason">Reason</label><textarea class="input" id="sr-reason" rows="2" required></textarea></div>
+              <div class="field-span"><button type="submit" class="btn btn-primary">Submit Request</button></div>
+            </form>
+          </article>
+          <article class="card table-card">
+            <h3 class="panel-title">My Requests</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item Name</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Requested</th>
+                    <th>Expected delivery</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="supply-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <!-- Staff-only modals (inside staff app area, not coordinator) -->
+      <div class="modal-backdrop" id="modal-edit-item-backdrop" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="modal-edit-item-title">
+          <h3 id="modal-edit-item-title">Edit Item</h3>
+          <form id="form-edit-item" class="stack-form">
+            <input type="hidden" id="ei-id" />
+            <div class="field"><label for="ei-name">Item Name</label><input class="input" id="ei-name" required /></div>
+            <div class="field"><label for="ei-qty">Quantity</label><input class="input" type="number" id="ei-qty" min="0" required /></div>
+            <div class="field"><label for="ei-condition">Status</label>
+              <select class="input" id="ei-condition">
+                <option value="Available">All available</option>
+                <option value="Low Stock">All low stock</option>
+                <option value="Out of Stock">All out of stock</option>
+                <option value="Broken">Has broken units</option>
+              </select>
+            </div>
+            <div class="field" id="ei-broken-split-wrap" hidden>
+              <label for="ei-broken-count">How many are broken?</label>
+              <input type="number" class="input" id="ei-broken-count" min="1" value="1" />
+              <label for="ei-working-status">Status of working units</label>
+              <select class="input" id="ei-working-status">
+                <option value="Available">Available</option>
+                <option value="Low Stock">Low stock</option>
+              </select>
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-secondary" id="modal-edit-item-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="modal-backdrop" id="modal-borrow-backdrop" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="modal-borrow-title">
+          <h3 id="modal-borrow-title">New Borrow</h3>
+          <form id="form-new-borrow" class="stack-form">
+            <div class="field"><label for="nb-student-no">Student No.</label><input class="input" id="nb-student-no" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="8 digits" pattern="[0-9]{8}" title="Exactly 8 digits" required /></div>
+            <div class="field"><label for="nb-student">Student Name</label><input class="input" id="nb-student" type="text" autocomplete="name" placeholder="Letters only" required /></div>
+            <div class="field"><label for="nb-inventory-item">Item</label>
+              <select class="input" id="nb-inventory-item" required aria-label="Select inventory item">
+                <option value="">Select an item…</option>
+              </select>
+            </div>
+            <div class="field"><label for="nb-qty">Quantity</label><input class="input" type="number" id="nb-qty" min="1" value="1" required /></div>
+            <p class="form-hint">Date and time borrowed are recorded when you save. Due is set to <strong>today at 9:00 PM</strong> automatically.</p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-secondary" id="modal-borrow-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== COORDINATOR APP (separate sidebar + content) ========== -->
+  <section id="section-coordinator" class="app-section app-shell" aria-hidden="true">
+    <div class="sidebar-overlay" id="sidebar-overlay-coordinator"></div>
+    <aside class="sidebar" id="sidebar-coordinator" aria-label="Coordinator navigation">
+      <div class="sidebar-head">
+        <span class="sidebar-logo">MIS</span>
+        <button type="button" class="sidebar-close" id="sidebar-close-coordinator" aria-label="Close menu">×</button>
+      </div>
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-role="coordinator" data-page="coord-dashboard">Dashboard</button>
+        <button type="button" class="nav-item" data-role="coordinator" data-page="coord-approvals">Approvals</button>
+        <button type="button" class="nav-item" data-role="coordinator" data-page="coord-reports">Reports</button>
+        <button type="button" class="nav-item" data-role="coordinator" data-page="coord-accounts">Accounts</button>
+      </nav>
+      <div class="sidebar-foot">
+        <button type="button" class="nav-item nav-signout" data-action="signout">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="top-bar">
+        <button type="button" class="menu-toggle" id="menu-toggle-coordinator" aria-label="Open menu" aria-expanded="false">
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+        </button>
+        <div class="top-bar-titles">
+          <h2 id="coord-page-title">Dashboard</h2>
+          <span class="role-pill" id="coord-role-pill">Coordinator</span>
+        </div>
+        <div class="top-bar-user">
+          <span class="user-name" id="coord-display-username">coordinator</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="page active" id="coord-dashboard" data-title="Dashboard">
+          <div class="stat-grid">
+            <article class="stat-card card"><h3>Pending Requests</h3><p class="stat-value" id="coord-stat-pending">—</p></article>
+            <article class="stat-card card"><h3>Delivered Today</h3><p class="stat-value" id="coord-stat-delivered">—</p></article>
+            <article class="stat-card card"><h3>Rejected Requests</h3><p class="stat-value" id="coord-stat-rejected">—</p></article>
+            <article class="stat-card card"><h3>Total Inventory</h3><p class="stat-value" id="coord-stat-inventory">—</p></article>
+          </div>
+          <article class="card table-card">
+            <h3 class="panel-title">Pending Requests</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item Name</th>
+                    <th>Requested By</th>
+                    <th>Quantity</th>
+                    <th>Requested</th>
+                    <th>Status</th>
+                    <th>Expected delivery</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="coord-pending-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="page" id="coord-approvals" data-title="Approvals">
+          <div class="toolbar card toolbar-inline" style="margin-bottom:0.75rem">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-all-requests">Clear Requests</button>
+          </div>
+          <article class="card table-card">
+            <h3 class="panel-title">All Supply Requests</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item Name</th>
+                    <th>Requested By</th>
+                    <th>Quantity</th>
+                    <th>Requested</th>
+                    <th>Status</th>
+                    <th>Expected delivery</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="coord-approvals-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="page" id="coord-reports" data-title="Reports">
+          <div class="toolbar card toolbar-inline" style="margin-bottom:0.75rem">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-reports">Clear Reports</button>
+          </div>
+          <article class="card panel">
+            <h3 class="panel-title">Most Borrowed Items</h3>
+            <ul class="stats-list" id="report-top-items"></ul>
+          </article>
+          <article class="card table-card">
+            <h3 class="panel-title">Borrow History</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student No.</th>
+                    <th>Student</th>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Borrowed</th>
+                    <th>Returned</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="report-history-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="page" id="coord-accounts" data-title="Accounts">
+          <article class="card form-card">
+            <h3 class="panel-title">Create Account</h3>
+            <form id="form-account" class="grid-form">
+              <div class="field"><label for="acc-user">Username</label><input class="input" id="acc-user" required autocomplete="off" /></div>
+              <div class="field"><label for="acc-pass">Password</label><input class="input" type="password" id="acc-pass" required autocomplete="new-password" /></div>
+              <div class="field"><label for="acc-role">Role</label>
+                <select class="input" id="acc-role">
+                  <option value="staff">Staff</option>
+                  <option value="coordinator">Coordinator</option>
+                </select>
+              </div>
+              <div class="field field-span"><button type="submit" class="btn btn-primary">Create Account</button></div>
+            </form>
+          </article>
+          <article class="card table-card">
+            <h3 class="panel-title">Users</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Manage Account</th>
+                  </tr>
+                </thead>
+                <tbody id="accounts-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <div class="modal-backdrop" id="modal-manage-account-backdrop" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="modal-ma-title">
+          <h3 id="modal-ma-title">Manage Account</h3>
+          <form id="form-manage-account" class="stack-form">
+            <input type="hidden" id="ma-original-user" />
+            <div class="field"><label for="ma-username">Username</label><input class="input" id="ma-username" required autocomplete="off" /></div>
+            <div class="field"><label for="ma-password">Password</label><input class="input" type="password" id="ma-password" required autocomplete="new-password" /></div>
+            <div class="field"><label for="ma-role">Role</label>
+              <select class="input" id="ma-role">
+                <option value="staff">Staff</option>
+                <option value="coordinator">Coordinator</option>
+              </select>
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-secondary" id="modal-ma-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="modal-approve-delivery-backdrop" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="modal-ad-title">
+          <h3 id="modal-ad-title">Schedule delivery</h3>
+          <form id="form-approve-delivery" class="stack-form">
+            <input type="hidden" id="ad-request-id" />
+            <p class="form-hint">Choose when this order should arrive. Inventory updates after staff confirms delivery.</p>
+            <div class="field">
+              <label for="ad-expected">Expected delivery</label>
+              <input type="datetime-local" class="input" id="ad-expected" required />
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-secondary" id="modal-ad-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary">Approve &amp; schedule</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
